@@ -3,6 +3,7 @@
 Runs at 07:00 UTC (10:00 Europe/Istanbul). Fetches the forecast as it is
 available at fetch time from Open-Meteo for every model and point, keeps the
 hours of D+1 and D+2 (UTC), and writes one append-only CSV per day.
+Also snapshots Elexon's latest wind forecast (benchmark) at the same moment.
 Stdlib only. Weather data by Open-Meteo.com (CC BY 4.0).
 """
 import csv
@@ -108,6 +109,20 @@ def main():
         w = csv.DictWriter(f, fieldnames=fields)
         w.writeheader()
         w.writerows(rows)
+
+    # Benchmark snapshot: Elexon latest wind forecast as seen at fetch time.
+    # Isolated so a failure here never blocks the weather log.
+    try:
+        bm_url = "https://data.elexon.co.uk/bmrs/api/v1/forecast/generation/wind/latest?format=json"
+        req = urllib.request.Request(bm_url, headers={"User-Agent": "baseload-ai-wind-log/1.0"})
+        with urllib.request.urlopen(req, timeout=60) as r:
+            bm = r.read()
+        with open(base + ".windfor.json", "wb") as f:
+            f.write(bm)
+        log["benchmark"] = {"status": "ok", "bytes": len(bm)}
+    except Exception as e:  # noqa: BLE001
+        log["benchmark"] = {"status": "error", "detail": str(e)[:300]}
+
     with open(base + ".log.json", "w", encoding="utf-8") as f:
         json.dump(log, f, indent=1)
     print(json.dumps(log))
