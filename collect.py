@@ -1,0 +1,119 @@
+"""Daily D+1 weather snapshot for GB wind forecast log.
+
+Runs at 07:00 UTC (10:00 Europe/Istanbul). Fetches the forecast as it is
+available at fetch time from Open-Meteo for every model and point, keeps the
+hours of D+1 and D+2 (UTC), and writes one append-only CSV per day.
+Stdlib only. Weather data by Open-Meteo.com (CC BY 4.0).
+"""
+import csv
+import json
+import os
+import sys
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+from datetime import datetime, timedelta, timezone
+
+API = "https://api.open-meteo.com/v1/forecast"
+MODELS = [
+    "ecmwf_ifs",
+    "ukmo_seamless",
+    "icon_seamless",
+    "meteofrance_seamless",
+    "knmi_seamless",
+    "dmi_seamless",
+    "gfs_seamless",
+]
+VARIABLES = [
+    "wind_speed_10m",
+    "wind_speed_80m",
+    "wind_speed_100m",
+    "wind_speed_120m",
+    "wind_direction_100m",
+    "wind_gusts_10m",
+    "temperature_2m",
+    "relative_humidity_2m",
+    "surface_pressure",
+]
+DAILY_CALL_CAP = 8000  # own cap, below Open-Meteo free tier 10,000 calls/day
+
+
+def load_points(path):
+    with open(path, newline="", encoding="utf-8") as f:
+        return list(csv.DictReader(f))
+
+
+def fetch(model, points):
+    params = {
+        "latitude": ",".join(p["lat"] for p in points),
+        "longitude": ",".join(p["lon"] for p in points),
+        "hourly": ",".join(VARIABLES),
+        "models": model,
+        "wind_speed_unit": "ms",
+        "timezone": "UTC",
+        "forecast_days": 3,
+    }
+    url = API + "?" + urllib.parse.urlencode(params)
+    req = urllib.request.Request(url, headers={"User-Agent": "baseload-ai-wind-log/1.0"})
+    with urllib.request.urlopen(req, timeout=60) as r:
+        data = json.load(r)
+    return data if isinstance(data, list) else [data]
+
+
+def main():
+    root = os.path.dirname(os.path.abspath(__file__))
+    points = load_points(os.path.join(root, "points.csv"))
+    now = datetime.now(timezone.utc)
+    d1 = (now + timedelta(days=1)).date()
+    keep = {d1.isoformat(), (d1 + timedelta(days=1)).isoformat()}
+
+    calls_planned = len(MODELS) * len(points)
+    if calls_planned > DAILY_CALL_CAP:
+        sys.exit(f"Planned {calls_planned} calls exceeds cap {DAILY_CALL_CAP}")
+
+    rows, log = [], {"fetched_at_utc": now.isoformat(timespec="seconds"),
+                     "points": len(points), "models": {}}
+    for model in MODELS:
+        try:
+            results = fetch(model, points)
+        except (urllib.error.URLError, ValueError, TimeoutError) as e:
+            detail = getattr(e, "read", lambda: b"")()
+            log["models"][model] = {"status": "error", "detail": str(e) + " " + detail.decode("utf-8", "ignore")[:300]}
+            continue
+        n = 0
+        for p, res in zip(points, results):
+            h = res.get("hourly", {})
+            for i, t in enumerate(h.get("time", [])):
+                if t[:10] not in keep:
+                    continue
+                row = {"fetched_at_utc": log["fetched_at_utc"], "model": model,
+                       "point_id": p["point_id"], "lat": p["lat"], "lon": p["lon"], "time_utc": t}
+                for v in VARIABLES:
+                    vals = h.get(v)
+                    row[v] = "" if vals is None or vals[i] is None else vals[i]
+                rows.append(row)
+                n += 1
+        log["models"][model] = {"status": "ok", "rows": n}
+        time.sleep(1)
+
+    day = now.date()
+    out_dir = os.path.join(root, "forecasts", f"{day:%Y}", f"{day:%m}")
+    os.makedirs(out_dir, exist_ok=True)
+    base = os.path.join(out_dir, f"{day.isoformat()}")
+    if os.path.exists(base + ".csv"):
+        sys.exit("Append-only: file for today already exists, not overwriting")
+    fields = ["fetched_at_utc", "model", "point_id", "lat", "lon", "time_utc"] + VARIABLES
+    with open(base + ".csv", "w", newline="", encoding="utf-8") as f:
+        w = csv.DictWriter(f, fieldnames=fields)
+        w.writeheader()
+        w.writerows(rows)
+    with open(base + ".log.json", "w", encoding="utf-8") as f:
+        json.dump(log, f, indent=1)
+    print(json.dumps(log))
+    if not rows:
+        sys.exit("No rows fetched")
+
+
+if __name__ == "__main__":
+    main()

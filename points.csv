@@ -1,0 +1,21 @@
+point_id,name,lat,lon,type
+P01,Hornsea,53.90,1.80,offshore
+P02,Dogger Bank,54.80,1.90,offshore
+P03,East Anglia,52.25,2.50,offshore
+P04,Moray Firth East,58.10,-2.80,offshore
+P05,Beatrice,58.25,-3.00,offshore
+P06,Seagreen,56.60,-1.75,offshore
+P07,Walney,54.10,-3.70,offshore
+P08,Liverpool Bay,53.45,-3.60,offshore
+P09,London Array,51.63,1.50,offshore
+P10,Greater Gabbard,51.90,1.95,offshore
+P11,Triton Knoll,53.50,0.80,offshore
+P12,Race Bank,53.20,0.60,offshore
+P13,Rampion,50.67,-0.27,offshore
+P14,Whitelee,55.68,-4.27,onshore
+P15,Clyde,55.45,-3.65,onshore
+P16,Viking Shetland,60.30,-1.30,onshore
+P17,Stronelairg,57.10,-4.60,onshore
+P18,Kilgallioch,55.03,-4.75,onshore
+P19,Pen y Cymoedd,51.70,-3.60,onshore
+P20,Fallago Rig,55.83,-2.60,onshore
