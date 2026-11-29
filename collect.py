@@ -1,9 +1,10 @@
 """Daily D+1 weather snapshot for GB wind forecast log.
 
-Runs at 07:00 UTC (10:00 Europe/Istanbul). Fetches the forecast as it is
-available at fetch time from Open-Meteo for every model and point, keeps the
-hours of D+1 and D+2 (UTC), and writes one append-only CSV per day.
-Also snapshots Elexon's latest wind forecast (benchmark) at the same moment.
+Scheduled for 07:00 UTC (10:00 Europe/Istanbul); actual fetch time is logged.
+Fetches the forecast as it is available at fetch time from Open-Meteo for every
+model and point, keeps the hours of D+1 and D+2 (UTC), and writes one
+append-only CSV per day. Also snapshots Elexon's latest wind forecast
+(benchmark, with publishTime) at the same moment.
 Stdlib only. Weather data by Open-Meteo.com (CC BY 4.0).
 """
 import csv
@@ -111,9 +112,14 @@ def main():
         w.writerows(rows)
 
     # Benchmark snapshot: Elexon latest wind forecast as seen at fetch time.
-    # Isolated so a failure here never blocks the weather log.
+    # Endpoint requires from/to. Isolated so a failure never blocks the weather log.
     try:
-        bm_url = "https://data.elexon.co.uk/bmrs/api/v1/forecast/generation/wind/latest?format=json"
+        bm_params = urllib.parse.urlencode({
+            "from": now.strftime("%Y-%m-%dT%H:%MZ"),
+            "to": (now + timedelta(days=3)).strftime("%Y-%m-%dT00:00Z"),
+            "format": "json",
+        })
+        bm_url = "https://data.elexon.co.uk/bmrs/api/v1/forecast/generation/wind/latest?" + bm_params
         req = urllib.request.Request(bm_url, headers={"User-Agent": "baseload-ai-wind-log/1.0"})
         with urllib.request.urlopen(req, timeout=60) as r:
             bm = r.read()
