@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GB Wind Lab · Baseload AI</title>
+<meta name="description" content="Forecasting Great Britain's wind generation with free, public data only — every forecast timestamped before the outcome is known.">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <div class="brand"><span class="dot"></span>GB Wind Lab <small>· Baseload AI</small></div>
+  <nav><a href="#status">Pipeline</a><a href="#models">Models</a><a href="#score">Scoreboard</a><a href="#rules">Rules</a><a href="#data">Data</a></nav>
+</div></header>
+
+<main>
+<div class="wrap hero">
+  <div class="eyebrow">Open forecasting experiment</div>
+  <h1>Can free data forecast Great&nbsp;Britain's wind?</h1>
+  <p class="lead">Every morning we snapshot next-day weather forecasts from seven models across twenty GB wind locations and commit them to a public log <b>before</b> the outcome is known. Every score on this page comes from that log — never from a backtest.</p>
+  <div class="kpis">
+    <div class="kpi"><div class="v" id="k-days">–</div><div class="l">days logged</div></div>
+    <div class="kpi"><div class="v" id="k-ontime">–</div><div class="l">on-time runs (before 10:00 Istanbul)</div></div>
+    <div class="kpi"><div class="v">7 · 20</div><div class="l">weather models · locations</div></div>
+    <div class="kpi"><div class="v" id="k-score">–</div><div class="l">clean days toward the 30-day score</div></div>
+  </div>
+</div>
+
+<section id="status"><div class="wrap">
+  <h2>Pipeline status</h2>
+  <p class="sub">One row per daily snapshot. A run counts as on time when the forecast was fetched before 10:00 Istanbul (07:00 UTC) on the day before delivery.</p>
+  <div class="card"><table>
+    <thead><tr><th>Snapshot day</th><th>Delivery day</th><th>Fetched (Istanbul)</th><th>Timing</th><th>Models</th><th>Benchmark</th></tr></thead>
+    <tbody id="status-rows"><tr><td colspan="6" class="empty">Loading…</td></tr></tbody>
+  </table></div>
+</div></section>
+
+<section id="models"><div class="wrap">
+  <h2>Next-day wind: where the models disagree</h2>
+  <p class="sub">Hourly wind speed at 100 m, averaged over the 20 locations, for each weather model as it stood at snapshot time. The shaded band is the spread between the lowest and highest model. Elexon's own wind generation forecast (WINDFOR) is drawn on the right axis.</p>
+  <div class="card">
+    <div class="row"><label for="day" class="tag">Snapshot</label><select id="day"></select><span class="tag" id="spread-note"></span></div>
+    <div class="legend" id="legend"></div>
+    <div id="chart-box"><div class="empty">Loading…</div></div>
+  </div>
+</div></section>
+
+<section id="score"><div class="wrap">
+  <h2>Scoreboard</h2>
+  <p class="sub">Our day-ahead forecast against Elexon's benchmark and the metered outcome. Published only from the timestamped log.</p>
+  <div class="grid2">
+    <div class="soon"><b>Our model vs WINDFOR</b><br>MAE (MW) and normalised MAE (% of capacity) appear here after 30 clean logged delivery days. No numbers are shown before then.</div>
+    <div class="soon"><b>Leakage alarm</b><br>If we beat the benchmark's error by more than 20 %, results stay unpublished until a leakage review is complete.</div>
+  </div>
+</div></section>
+
+<section id="rules"><div class="wrap">
+  <h2>The rules we hold ourselves to</h2>
+  <p class="sub">Designed so that a sceptical trader can check every claim.</p>
+  <div class="rules">
+    <div class="rule"><b>No stitched archives</b><span>Model inputs come only from forecasts as they were issued — never from stitched historical series.</span></div>
+    <div class="rule"><b>Gate-closure inputs</b><span>Only data available before the day-ahead decision enters the model; later runs are used only with a measured 1 h margin.</span></div>
+    <div class="rule"><b>Append-only log</b><span>Forecast files are never edited after commit. Git timestamps make the log verifiable.</span></div>
+    <div class="rule"><b>Frozen actuals</b><span>Metered outcomes are frozen five days after delivery, with the settlement version recorded.</span></div>
+    <div class="rule"><b>Same scope as the benchmark</b><span>The target matches the scope of Elexon's WINDFOR forecast.</span></div>
+    <div class="rule"><b>No future information</b><span>The wind-farm list is filtered by commissioning date; nothing known after the decision time is used.</span></div>
+    <div class="rule"><b>Clean evaluation</b><span>Time-based splits and walk-forward validation; the last three months stay locked until tuning is final.</span></div>
+    <div class="rule"><b>Too-good alarm</b><span>Suspiciously good results trigger a leakage review before anything is published.</span></div>
+  </div>
+</div></section>
+
+<section id="data"><div class="wrap">
+  <h2>Data and sources</h2>
+  <div class="grid2">
+    <div class="card"><b>Weather</b><p class="sub" style="margin:6px 0 0">Seven models via Open-Meteo: ECMWF IFS, UK Met Office, DWD ICON, Météo-France, KNMI, DMI and NOAA GFS. Variables: wind speed at 10/80/100/120 m (m/s), wind direction (°), gusts (m/s), temperature (°C), relative humidity (%), surface pressure (hPa).</p></div>
+    <div class="card"><b>Generation and benchmark</b><p class="sub" style="margin:6px 0 0">Elexon BMRS (Insights Solution): metered wind generation (MW) and the WINDFOR day-ahead wind forecast (MW), snapshotted at the same moment as the weather data.</p></div>
+  </div>
+  <p class="sub" style="margin-top:18px">Raw log: <a href="https://github.com/baseload-ai-company/wind-forecast-log-public">github.com/baseload-ai-company/wind-forecast-log-public</a></p>
+</div></section>
+</main>
+
+<footer><div class="wrap">
+  Weather data by <a href="https://open-meteo.com/">Open-Meteo.com</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>) · Generation data: Elexon BMRS · A non-commercial project by Baseload AI. Not trading advice.
+</div></footer>
+<script src="assets/app.js"></script>
+</body>
+</html>

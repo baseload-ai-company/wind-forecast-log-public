@@ -131,6 +131,21 @@ def main():
 
     with open(base + ".log.json", "w", encoding="utf-8") as f:
         json.dump(log, f, indent=1)
+
+    # Site index (forecasts/index.json): one summary row per snapshot day, read by the website.
+    idx_path = os.path.join(root, "forecasts", "index.json")
+    try:
+        with open(idx_path, encoding="utf-8") as f:
+            idx = json.load(f)
+    except (OSError, ValueError):
+        idx = {"days": []}
+    ok_models = sum(1 for v in log["models"].values() if v.get("status") == "ok" and v.get("rows") == 960)
+    entry = {"day": day.isoformat(), "fetched_at_utc": log["fetched_at_utc"], "models_ok": ok_models,
+             "models": len(log["models"]), "benchmark": log.get("benchmark", {}).get("status", "none")}
+    idx["days"] = sorted([d for d in idx.get("days", []) if d.get("day") != entry["day"]] + [entry], key=lambda d: d["day"])
+    idx["updated"] = log["fetched_at_utc"]
+    with open(idx_path, "w", encoding="utf-8") as f:
+        json.dump(idx, f, indent=1)
     print(json.dumps(log))
     if not rows:
         sys.exit("No rows fetched")
