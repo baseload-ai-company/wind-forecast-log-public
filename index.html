@@ -5,12 +5,14 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>GB Wind Lab · Baseload AI</title>
 <meta name="description" content="Forecasting Great Britain's wind generation with free, public data only — every forecast timestamped before the outcome is known.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230b1220'/%3E%3Cpath d='M6 20c4-6 8 2 12-4s6-2 8-4' stroke='%234fd1c5' stroke-width='3' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="assets/style.css">
 </head>
 <body>
 <header class="top"><div class="wrap">
   <div class="brand"><span class="dot"></span>GB Wind Lab <small>· Baseload AI</small></div>
-  <nav><a href="#status">Pipeline</a><a href="#models">Models</a><a href="#score">Scoreboard</a><a href="#rules">Rules</a><a href="#data">Data</a></nav>
+  <button class="burger" id="burger" aria-label="Open menu" aria-expanded="false"><span></span><span></span><span></span></button>
+  <nav id="nav"><a href="#status">Pipeline</a><a href="#models">Models</a><a href="#score">Scoreboard</a><a href="#rules">Rules</a><a href="#glossary">Glossary</a><a href="#data">Data</a></nav>
 </div></header>
 
 <main>
@@ -19,68 +21,99 @@
   <h1>Can free data forecast Great&nbsp;Britain's wind?</h1>
   <p class="lead">Every morning we snapshot next-day weather forecasts from seven models across twenty GB wind locations and commit them to a public log <b>before</b> the outcome is known. Every score on this page comes from that log — never from a backtest.</p>
   <div class="kpis">
-    <div class="kpi"><div class="v" id="k-days">–</div><div class="l">days logged</div></div>
-    <div class="kpi"><div class="v" id="k-ontime">–</div><div class="l">on-time runs (before 10:00 Istanbul)</div></div>
-    <div class="kpi"><div class="v">7 · 20</div><div class="l">weather models · locations</div></div>
-    <div class="kpi"><div class="v" id="k-score">–</div><div class="l">clean days toward the 30-day score</div></div>
+    <div class="kpi"><div class="v"><span id="k-days">–</span> <em>days</em></div><div class="l">logged</div></div>
+    <div class="kpi"><div class="v"><span id="k-ontime">–</span> <em>runs</em></div><div class="l">on time (before 07:00 UTC)</div></div>
+    <div class="kpi"><div class="v">140 <em>series</em></div><div class="l">7 models × 20 sites, daily</div></div>
+    <div class="kpi"><div class="v"><span id="k-score">–</span> <em>days</em></div><div class="l">clean, toward the 30-day score</div></div>
   </div>
+  <p class="updated" id="updated"></p>
 </div>
 
 <section id="status"><div class="wrap">
   <h2>Pipeline status</h2>
-  <p class="sub">One row per daily snapshot. A run counts as on time when the forecast was fetched before 10:00 Istanbul (07:00 UTC) on the day before delivery.</p>
-  <div class="card"><table>
-    <thead><tr><th>Snapshot day</th><th>Delivery day</th><th>Fetched (Istanbul)</th><th>Timing</th><th>Models</th><th>Benchmark</th></tr></thead>
+  <p class="sub">One row per daily snapshot. A run is on time when the forecast was fetched before 07:00 UTC on the day before delivery — the point by which our inputs must be fixed.</p>
+  <div class="card"><table class="status">
+    <thead><tr><th>Snapshot day</th><th>Delivery day</th><th>Fetched (UK)</th><th>Timing</th><th>Models</th><th>Benchmark</th></tr></thead>
     <tbody id="status-rows"><tr><td colspan="6" class="empty">Loading…</td></tr></tbody>
   </table></div>
 </div></section>
 
 <section id="models"><div class="wrap">
   <h2>Next-day wind: where the models disagree</h2>
-  <p class="sub">Hourly wind speed at 100 m, averaged over the 20 locations, for each weather model as it stood at snapshot time. The shaded band is the spread between the lowest and highest model. Elexon's own wind generation forecast (WINDFOR) is drawn on the right axis.</p>
+  <p class="sub">Each coloured line is one weather model's forecast of wind speed at 100 m (roughly turbine hub height), averaged over the 20 sites. The shaded band shows how far apart the models are. The dashed white line is Elexon's own forecast of GB wind generation (WINDFOR), on the right-hand axis.</p>
   <div class="card">
     <div class="row"><label for="day" class="tag">Snapshot</label><select id="day"></select><span class="tag" id="spread-note"></span></div>
     <div class="legend" id="legend"></div>
-    <div id="chart-box"><div class="empty">Loading…</div></div>
+    <div id="chart-box" class="chart-box"><div class="empty">Loading…</div></div>
+    <p class="howto"><b>How to read it:</b> a narrow band means the models agree and tomorrow's wind is easier to forecast; a wide band means more uncertainty. Hover or tap the chart to see each model's value. Tap a name above to hide or show that model.</p>
   </div>
 </div></section>
 
 <section id="score"><div class="wrap">
   <h2>Scoreboard</h2>
-  <p class="sub">Our day-ahead forecast against Elexon's benchmark and the metered outcome. Published only from the timestamped log.</p>
-  <div class="grid2">
-    <div class="soon"><b>Our model vs WINDFOR</b><br>MAE (MW) and normalised MAE (% of capacity) appear here after 30 clean logged delivery days. No numbers are shown before then.</div>
-    <div class="soon"><b>Leakage alarm</b><br>If we beat the benchmark's error by more than 20 %, results stay unpublished until a leakage review is complete.</div>
+  <p class="sub">Accuracy is published only after 30 clean, timestamped delivery days. Until then, this is what the log already shows.</p>
+  <div class="grid3">
+    <div class="card stat">
+      <div class="tag">Progress to first score</div>
+      <div class="big"><span id="s-clean">–</span> <em>/ 30 clean days</em></div>
+      <div class="bar"><i id="s-bar"></i></div>
+      <div class="note" id="s-eta"></div>
+    </div>
+    <div class="card stat">
+      <div class="tag">Elexon WINDFOR · <span id="s-day">–</span></div>
+      <div class="big"><span id="s-wmean">–</span> <em>MW mean</em></div>
+      <div class="note" id="s-wrange"></div>
+    </div>
+    <div class="card stat">
+      <div class="tag">Model agreement · <span id="s-day2">–</span></div>
+      <div class="big"><span id="s-spread">–</span> <em>m/s average spread</em></div>
+      <div class="note" id="s-spreadmax"></div>
+    </div>
   </div>
 </div></section>
 
 <section id="rules"><div class="wrap">
-  <h2>The rules we hold ourselves to</h2>
-  <p class="sub">Designed so that a sceptical trader can check every claim.</p>
+  <h2>Rules</h2>
+  <p class="sub">Eight checks a sceptical trader can verify.</p>
   <div class="rules">
-    <div class="rule"><b>No stitched archives</b><span>Model inputs come only from forecasts as they were issued — never from stitched historical series.</span></div>
-    <div class="rule"><b>Gate-closure inputs</b><span>Only data available before the day-ahead decision enters the model; later runs are used only with a measured 1 h margin.</span></div>
-    <div class="rule"><b>Append-only log</b><span>Forecast files are never edited after commit. Git timestamps make the log verifiable.</span></div>
-    <div class="rule"><b>Frozen actuals</b><span>Metered outcomes are frozen five days after delivery, with the settlement version recorded.</span></div>
-    <div class="rule"><b>Same scope as the benchmark</b><span>The target matches the scope of Elexon's WINDFOR forecast.</span></div>
-    <div class="rule"><b>No future information</b><span>The wind-farm list is filtered by commissioning date; nothing known after the decision time is used.</span></div>
-    <div class="rule"><b>Clean evaluation</b><span>Time-based splits and walk-forward validation; the last three months stay locked until tuning is final.</span></div>
-    <div class="rule"><b>Too-good alarm</b><span>Suspiciously good results trigger a leakage review before anything is published.</span></div>
+    <div class="rule"><b>As-issued inputs only</b><span>No stitched archives</span></div>
+    <div class="rule"><b>Fixed before decision time</b><span>Inputs locked at 07:00 UTC</span></div>
+    <div class="rule"><b>Append-only log</b><span>Git timestamp on every file</span></div>
+    <div class="rule"><b>Frozen actuals</b><span>Locked 5 days after delivery</span></div>
+    <div class="rule"><b>Benchmark scope</b><span>Same target as WINDFOR</span></div>
+    <div class="rule"><b>No future data</b><span>Wind farms filtered by start date</span></div>
+    <div class="rule"><b>Walk-forward testing</b><span>Last 3 months locked</span></div>
+    <div class="rule"><b>Too-good alarm</b><span>&gt;20 % better → leakage review</span></div>
   </div>
+</div></section>
+
+<section id="glossary"><div class="wrap">
+  <h2>Glossary</h2>
+  <dl class="gloss">
+    <div><dt>WINDFOR</dt><dd>Elexon's published forecast of GB wind generation, in MW. Our benchmark.</dd></div>
+    <div><dt>MAE</dt><dd>Mean absolute error: the average size of the miss between forecast and outcome, in MW.</dd></div>
+    <div><dt>nMAE</dt><dd>MAE divided by installed wind capacity, in %, so different periods can be compared.</dd></div>
+    <div><dt>Leakage</dt><dd>When information that was not available at forecast time slips into a model and makes results look better than they could have been.</dd></div>
+    <div><dt>Walk-forward testing</dt><dd>Training only on the past and testing on the next period, step by step, as in real use.</dd></div>
+    <div><dt>Delivery day</dt><dd>The day the electricity is generated. We forecast it one day ahead.</dd></div>
+    <div><dt>100 m wind speed</dt><dd>Wind speed about 100 m above ground, close to where turbine blades turn, in m/s.</dd></div>
+    <div><dt>Model spread</dt><dd>The gap between the highest and lowest weather model at the same hour, in m/s.</dd></div>
+  </dl>
 </div></section>
 
 <section id="data"><div class="wrap">
   <h2>Data and sources</h2>
   <div class="grid2">
-    <div class="card"><b>Weather</b><p class="sub" style="margin:6px 0 0">Seven models via Open-Meteo: ECMWF IFS, UK Met Office, DWD ICON, Météo-France, KNMI, DMI and NOAA GFS. Variables: wind speed at 10/80/100/120 m (m/s), wind direction (°), gusts (m/s), temperature (°C), relative humidity (%), surface pressure (hPa).</p></div>
-    <div class="card"><b>Generation and benchmark</b><p class="sub" style="margin:6px 0 0">Elexon BMRS (Insights Solution): metered wind generation (MW) and the WINDFOR day-ahead wind forecast (MW), snapshotted at the same moment as the weather data.</p></div>
+    <div class="card"><b>Weather</b><p class="sub" style="margin:6px 0 0">Seven models via Open-Meteo: ECMWF IFS, UK Met Office, DWD ICON, Météo-France, KNMI, DMI and NOAA GFS. Wind speed at 10/80/100/120 m (m/s), wind direction (°), gusts (m/s), temperature (°C), relative humidity (%), surface pressure (hPa).</p></div>
+    <div class="card"><b>Generation and benchmark</b><p class="sub" style="margin:6px 0 0">Elexon BMRS (Insights Solution): metered wind generation (MW) and the WINDFOR forecast (MW), snapshotted at the same moment as the weather data.</p></div>
   </div>
   <p class="sub" style="margin-top:18px">Raw log: <a href="https://github.com/baseload-ai-company/wind-forecast-log-public">github.com/baseload-ai-company/wind-forecast-log-public</a></p>
 </div></section>
 </main>
 
-<footer><div class="wrap">
-  Weather data by <a href="https://open-meteo.com/">Open-Meteo.com</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>) · Generation data: Elexon BMRS · A non-commercial project by Baseload AI. Not trading advice.
+<footer><div class="wrap foot">
+  <div><b>Baseload AI</b> · AI-built energy analytics · <a href="https://github.com/baseload-ai-company">github.com/baseload-ai-company</a></div>
+  <div>Weather data by <a href="https://open-meteo.com/">Open-Meteo.com</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>) · Generation data: Elexon BMRS · Non-commercial. Not trading advice.</div>
 </div></footer>
 <script src="assets/app.js"></script>
 </body>
