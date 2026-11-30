@@ -125,74 +125,98 @@
     requestAnimationFrame(tick);
   }
   function renderChart() {
-    var series = current.series, bench = current.bench, box = $("chart-box");
+    var series = current.series, bench = current.bench, box = $("chart-box"), bbox = $("bench-box");
     var keys = Object.keys(MODELS).filter(function (k) { return series[k]; });
-    if (!keys.length) { box.innerHTML = '<div class="empty">No model data for this day.</div>'; $("legend").innerHTML = ""; return; }
-    // legend = toggles
-    $("legend").innerHTML = keys.map(function (k) {
-      return '<button data-k="' + k + '" class="' + (hidden[k] ? "off" : "") + '"><i style="background:' + MODELS[k][1] + '"></i>' + MODELS[k][0] + "</button>";
-    }).join("") + (bench ? '<button data-k="bench" class="' + (hidden.bench ? "off" : "") + '"><i style="background:' + BENCH[1] + '"></i>WINDFOR (MW)</button>' : "");
-    Array.prototype.forEach.call($("legend").querySelectorAll("button"), function (b) {
-      b.onclick = function () { hidden[b.dataset.k] = !hidden[b.dataset.k]; renderChart(); };
+    if (!keys.length) { box.innerHTML = '<div class="empty">No model data for this day.</div>'; $("legend").innerHTML = ""; }
+    else {
+      $("legend").innerHTML = keys.map(function (k) {
+        return '<button data-k="' + k + '" class="' + (hidden[k] ? "off" : "") + '"><i style="background:' + MODELS[k][1] + '"></i>' + MODELS[k][0] + "</button>";
+      }).join("");
+      Array.prototype.forEach.call($("legend").querySelectorAll("button"), function (b) {
+        b.onclick = function () { hidden[b.dataset.k] = !hidden[b.dataset.k]; renderChart(); };
+      });
+    }
+    var vis = keys.filter(function (k) { return !hidden[k]; });
+    var charts = [];
+    function frame(el, H, unit, max, ticks, fmt) {
+      var W = Math.max(300, el.clientWidth || 1000), narrow = W < 600, L = narrow ? 40 : 60, R = 16, T = 22, B = 36, iw = W - L - R, ih = H - T - B;
+      var o = { el: el, W: W, H: H, L: L, T: T, iw: iw, ih: ih, narrow: narrow,
+        x: function (h) { return L + iw * h / 23; }, y: function (v) { return T + ih * (1 - v / max); } };
+      var s = '<svg class="chart" width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + " " + H + '">';
+      for (var g = 0; g <= ticks; g++) {
+        var yy = o.y(max * g / ticks);
+        s += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + yy + '" y2="' + yy + '" stroke="#24314f"/>';
+        s += '<text x="' + (L - 6) + '" y="' + (yy + 4) + '" text-anchor="end">' + fmt(max * g / ticks) + "</text>";
+      }
+      s += '<text x="' + (L - 6) + '" y="' + (T - 9) + '" text-anchor="end">' + unit + "</text>";
+      var step = narrow ? 6 : 3;
+      for (var h = 0; h <= 23; h += step) s += '<text x="' + o.x(h) + '" y="' + (H - 16) + '" text-anchor="middle">' + ("0" + h).slice(-2) + ":00</text>";
+      s += '<text x="' + (L + iw / 2) + '" y="' + (H - 2) + '" text-anchor="middle">' + fmtDay(current.delivery) + ", UTC</text>";
+      o.svg = s; return o;
+    }
+    function path(o, arr, color, w, cls) {
+      var d = ""; arr.forEach(function (v, i) { if (v !== null) d += (d ? "L" : "M") + o.x(i).toFixed(1) + " " + o.y(v).toFixed(1); });
+      return d ? '<path d="' + d + '"' + (animOnce ? cls : "") + ' fill="none" stroke="' + color + '" stroke-width="' + w + '"/>' : "";
+    }
+    function finish(o) {
+      o.svg += '<line class="cur" x1="0" x2="0" y1="' + o.T + '" y2="' + (o.T + o.ih) + '" stroke="#8d9ab5" stroke-dasharray="3 3" visibility="hidden"/>';
+      o.svg += '<rect class="hit" x="' + o.L + '" y="' + o.T + '" width="' + o.iw + '" height="' + o.ih + '" fill="transparent"/></svg><div class="tip" hidden></div>';
+      o.el.innerHTML = o.svg; o.cur = o.el.querySelector(".cur"); o.tip = o.el.querySelector(".tip"); o.hit = o.el.querySelector(".hit"); charts.push(o);
+    }
+    // weather models (m/s)
+    if (keys.length) {
+      var all = []; keys.forEach(function (k) { series[k].forEach(function (v) { if (v !== null) all.push(v); }); });
+      var ymax = Math.ceil(Math.max.apply(null, all) / 2) * 2 + 2, Wm = box.clientWidth || 1000;
+      var m = frame(box, Wm < 600 ? 260 : 340, "m/s", ymax, 4, function (v) { return v.toFixed(0); });
+      var lo = [], hi = [], h;
+      for (h = 0; h < 24; h++) {
+        var v = vis.map(function (k) { return series[k][h]; }).filter(function (z) { return z !== null; });
+        lo[h] = v.length > 1 ? Math.min.apply(null, v) : null; hi[h] = v.length > 1 ? Math.max.apply(null, v) : null;
+      }
+      var band = "", back = "";
+      for (h = 0; h < 24; h++) if (hi[h] !== null) band += (band ? "L" : "M") + m.x(h) + " " + m.y(hi[h]);
+      for (h = 23; h >= 0; h--) if (lo[h] !== null) back += "L" + m.x(h) + " " + m.y(lo[h]);
+      if (band) m.svg += '<path d="' + band + back + 'Z"' + (animOnce ? ' class="fade"' : "") + ' fill="rgba(122,167,255,.14)"/>';
+      vis.forEach(function (k) { m.svg += path(m, series[k], MODELS[k][1], m.narrow ? 1.6 : 2, ' class="draw" pathLength="1"'); });
+      m.rows = function (hh) {
+        return vis.map(function (k) { return [MODELS[k], series[k][hh]]; }).filter(function (r) { return r[1] !== null; })
+          .sort(function (a, b) { return b[1] - a[1]; })
+          .map(function (r) { return '<div><i style="background:' + r[0][1] + '"></i>' + r[0][0] + ": " + r[1].toFixed(1) + " m/s</div>"; });
+      };
+      finish(m);
+    }
+    // WINDFOR (MW)
+    if (bench) {
+      var bv = bench.filter(function (z) { return z !== null; }), bmax = Math.ceil(Math.max.apply(null, bv) / 4000) * 4000;
+      var Wb = bbox.clientWidth || 1000, b = frame(bbox, Wb < 600 ? 200 : 240, "MW", bmax, 4, function (v) { return Wb < 600 ? Math.round(v / 1000) + "k" : mw(v); });
+      var area = "";
+      bench.forEach(function (v, i) { if (v !== null) area += (area ? "L" : "M") + b.x(i).toFixed(1) + " " + b.y(v).toFixed(1); });
+      if (area) {
+        var first = bench.findIndex(function (v) { return v !== null; }), last = 23 - bench.slice().reverse().findIndex(function (v) { return v !== null; });
+        b.svg += '<defs><linearGradient id="wf" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e6ebf5" stop-opacity=".22"/><stop offset="1" stop-color="#e6ebf5" stop-opacity="0"/></linearGradient></defs>';
+        b.svg += '<path d="' + area + "L" + b.x(last) + " " + b.y(0) + "L" + b.x(first) + " " + b.y(0) + 'Z"' + (animOnce ? ' class="fade"' : "") + ' fill="url(#wf)"/>';
+      }
+      b.svg += path(b, bench, BENCH[1], 2.4, ' class="draw" pathLength="1"');
+      b.rows = function (hh) { return bench[hh] !== null ? ['<div><i style="background:' + BENCH[1] + '"></i>WINDFOR: ' + mw(bench[hh]) + " MW</div>"] : []; };
+      finish(b);
+    } else bbox.innerHTML = '<div class="empty">WINDFOR was not captured in this snapshot.</div>';
+    animOnce = false;
+    // shared hover: same hour highlighted in both charts
+    function show(src, ev) {
+      var rect = src.el.getBoundingClientRect(), p = ev.touches ? ev.touches[0] : ev;
+      var hh = Math.max(0, Math.min(23, Math.round((p.clientX - rect.left - src.L) / src.iw * 23)));
+      charts.forEach(function (c) {
+        c.cur.setAttribute("x1", c.x(hh)); c.cur.setAttribute("x2", c.x(hh)); c.cur.setAttribute("visibility", "visible");
+        c.tip.innerHTML = "<b>" + ("0" + hh).slice(-2) + ":00 UTC</b>" + c.rows(hh).join(""); c.tip.hidden = false;
+        var tx = c.x(hh) + 12; if (tx + c.tip.offsetWidth > c.W) tx = c.x(hh) - c.tip.offsetWidth - 12;
+        c.tip.style.left = Math.max(0, tx) + "px"; c.tip.style.top = c.T + "px";
+      });
+    }
+    function hide() { charts.forEach(function (c) { c.tip.hidden = true; c.cur.setAttribute("visibility", "hidden"); }); }
+    charts.forEach(function (c) {
+      c.hit.addEventListener("mousemove", function (ev) { show(c, ev); }); c.hit.addEventListener("mouseleave", hide);
+      c.hit.addEventListener("touchstart", function (ev) { show(c, ev); }, { passive: true }); c.hit.addEventListener("touchmove", function (ev) { show(c, ev); }, { passive: true });
     });
-    var vis = keys.filter(function (k) { return !hidden[k]; }), showB = bench && !hidden.bench;
-    var W = Math.max(300, box.clientWidth || 1000), narrow = W < 600, H = narrow ? 300 : 420;
-    var L = narrow ? 34 : 56, R = showB ? (narrow ? 46 : 72) : 16, T = 26, B = 40, iw = W - L - R, ih = H - T - B;
-    var all = []; keys.forEach(function (k) { series[k].forEach(function (v) { if (v !== null) all.push(v); }); });
-    var ymax = Math.ceil(Math.max.apply(null, all) / 2) * 2 + 2;
-    var bvals = bench ? bench.filter(function (v) { return v !== null; }) : [], bmax = bench ? Math.ceil(Math.max.apply(null, bvals) / 4000) * 4000 : 0;
-    function x(h) { return L + iw * h / 23; }
-    function y(v) { return T + ih * (1 - v / ymax); }
-    function yb(v) { return T + ih * (1 - v / bmax); }
-    var s = '<svg class="chart" width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="Wind speed by weather model and Elexon wind forecast">';
-    for (var g = 0; g <= 4; g++) {
-      var yy = y(ymax * g / 4);
-      s += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + yy + '" y2="' + yy + '" stroke="#24314f"/>';
-      s += '<text x="' + (L - 6) + '" y="' + (yy + 4) + '" text-anchor="end">' + (ymax * g / 4).toFixed(0) + "</text>";
-      if (showB) s += '<text x="' + (W - R + 6) + '" y="' + (yy + 4) + '">' + (narrow ? Math.round(bmax * g / 4000) + "k" : mw(bmax * g / 4)) + "</text>";
-    }
-    s += '<text x="' + (L - 6) + '" y="' + (T - 12) + '" text-anchor="end">m/s</text>';
-    if (showB) s += '<text x="' + (W - R + 6) + '" y="' + (T - 12) + '">MW</text>';
-    var step = narrow ? 6 : 3;
-    for (var h = 0; h <= 23; h += step) s += '<text x="' + x(h) + '" y="' + (H - 18) + '" text-anchor="middle">' + ("0" + h).slice(-2) + ":00</text>";
-    s += '<text x="' + (L + iw / 2) + '" y="' + (H - 3) + '" text-anchor="middle">delivery day ' + fmtDay(current.delivery) + ', UTC</text>';
-    var lo = [], hi = [];
-    for (h = 0; h < 24; h++) {
-      var v = vis.map(function (k) { return series[k][h]; }).filter(function (z) { return z !== null; });
-      lo[h] = v.length > 1 ? Math.min.apply(null, v) : null; hi[h] = v.length > 1 ? Math.max.apply(null, v) : null;
-    }
-    var band = "", back = "";
-    for (h = 0; h < 24; h++) if (hi[h] !== null) band += (band ? "L" : "M") + x(h) + " " + y(hi[h]);
-    for (h = 23; h >= 0; h--) if (lo[h] !== null) back += "L" + x(h) + " " + y(lo[h]);
-    if (band) s += '<path d="' + band + back + 'Z"' + (animOnce ? ' class="fade"' : "") + ' fill="rgba(122,167,255,.12)"/>';
-    function line(arr, fy, color, w, dash) {
-      var d = ""; arr.forEach(function (v, i) { if (v !== null) d += (d ? "L" : "M") + x(i).toFixed(1) + " " + fy(v).toFixed(1); });
-      var cls = animOnce ? (dash ? ' class="fade"' : ' class="draw" pathLength="1"') : "";
-      return d ? '<path d="' + d + '"' + cls + ' fill="none" stroke="' + color + '" stroke-width="' + w + '"' + (dash ? ' stroke-dasharray="6 5"' : "") + "/>" : "";
-    }
-    vis.forEach(function (k) { s += line(series[k], y, MODELS[k][1], narrow ? 1.6 : 2); });
-    if (showB) s += line(bench, yb, BENCH[1], 2.4, true);
-    s += '<line id="cursor" x1="0" x2="0" y1="' + T + '" y2="' + (T + ih) + '" stroke="#8d9ab5" stroke-dasharray="3 3" visibility="hidden"/>';
-    s += '<rect id="hit" x="' + L + '" y="' + T + '" width="' + iw + '" height="' + ih + '" fill="transparent"/></svg><div class="tip" id="tip" hidden></div>';
-    box.innerHTML = s; animOnce = false;
-    // tooltip
-    var hit = $("hit"), tip = $("tip"), cur = $("cursor");
-    function show(ev) {
-      var rect = box.getBoundingClientRect(), p = ev.touches ? ev.touches[0] : ev, px = p.clientX - rect.left;
-      var hh = Math.max(0, Math.min(23, Math.round((px - L) / iw * 23)));
-      cur.setAttribute("x1", x(hh)); cur.setAttribute("x2", x(hh)); cur.setAttribute("visibility", "visible");
-      var rows = vis.map(function (k) { return [MODELS[k], series[k][hh]]; }).filter(function (r) { return r[1] !== null; })
-        .sort(function (a, b) { return b[1] - a[1]; })
-        .map(function (r) { return '<div><i style="background:' + r[0][1] + '"></i>' + r[0][0] + ": " + r[1].toFixed(1) + " m/s</div>"; });
-      if (showB && bench[hh] !== null) rows.push('<div><i style="background:' + BENCH[1] + '"></i>WINDFOR: ' + mw(bench[hh]) + " MW</div>");
-      tip.innerHTML = "<b>" + ("0" + hh).slice(-2) + ":00 UTC</b>" + rows.join("");
-      tip.hidden = false;
-      var tx = x(hh) + 12; if (tx + tip.offsetWidth > W) tx = x(hh) - tip.offsetWidth - 12;
-      tip.style.left = Math.max(0, tx) + "px"; tip.style.top = T + "px";
-    }
-    function hide() { tip.hidden = true; cur.setAttribute("visibility", "hidden"); }
-    hit.addEventListener("mousemove", show); hit.addEventListener("mouseleave", hide);
-    hit.addEventListener("touchstart", show, { passive: true }); hit.addEventListener("touchmove", show, { passive: true });
     var st = spreadStats(series);
     $("spread-note").textContent = st ? "average model spread: " + st.avg.toFixed(1) + " m/s" : "";
   }
@@ -213,7 +237,7 @@
 
   function showDay(day) {
     var delivery = addDays(day, 1);
-    $("chart-box").innerHTML = '<div class="empty">Loading…</div>';
+    $("chart-box").innerHTML = '<div class="empty">Loading…</div>'; $("bench-box").innerHTML = "";
     Promise.all([
       getText(path(day, ".csv")).then(parseCSV).then(function (r) { return modelSeries(r, delivery); }),
       getJSON(path(day, ".windfor.json")).then(function (j) { return benchSeries(j, delivery); }).catch(function () { return null; })

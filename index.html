@@ -57,12 +57,15 @@
 <section id="models"><div class="wrap">
   <div class="num">03 — Live view</div>
   <h2>Where the models disagree tomorrow.</h2>
-  <p class="sub">Each line is one model's 100 m wind speed (roughly turbine hub height), averaged over the 20 sites. The shaded band is the disagreement between models — the risk a single forecast hides. The dashed line is Elexon's WINDFOR, on the right-hand axis.</p>
+  <p class="sub">Each line is one model's 100 m wind speed (roughly turbine hub height), averaged over the 20 sites. The shaded band is the disagreement between models — the risk a single forecast hides. Below it, Elexon's own forecast of GB wind generation (WINDFOR) for the same day.</p>
   <div class="card">
     <div class="row"><label for="day" class="tag">Snapshot</label><select id="day"></select><span class="tag" id="spread-note"></span></div>
     <div class="legend" id="legend"></div>
+    <div class="ctitle">Weather models · 100 m wind speed (m/s)</div>
     <div id="chart-box" class="chart-box"><div class="empty">Loading…</div></div>
-    <p class="howto"><b>How to read it:</b> a narrow band means the models agree and tomorrow is easier to forecast; a wide band means more uncertainty. Hover or tap the chart for each model's value. Tap a name above to hide or show that model.</p>
+    <div class="ctitle">Elexon WINDFOR · GB wind generation forecast (MW)</div>
+    <div id="bench-box" class="chart-box"><div class="empty">Loading…</div></div>
+    <p class="howto"><b>How to read it:</b> a narrow band means the models agree and tomorrow is easier to forecast; a wide band means more uncertainty. Hover or tap either chart to see that hour in both. Tap a name above to hide or show that model.</p>
   </div>
 </div></section>
 
