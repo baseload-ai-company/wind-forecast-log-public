@@ -103,10 +103,10 @@
         + '</td><td data-l="Models">' + mod + '</td><td data-l="Benchmark">' + bm + "</td></tr>";
     }).join("");
     var real = days.filter(function (e) { return !e.test; }), ontime = real.filter(function (e) { return lateMin(e) <= 0; }).length, cl = days.filter(clean).length;
-    $("k-days").textContent = real.length;
-    $("k-ontime").textContent = ontime + " / " + real.length;
-    $("k-score").textContent = cl + " / 30";
-    $("s-clean").textContent = cl;
+    countUp($("k-days"), String(real.length));
+    countUp($("k-ontime"), ontime + " / " + real.length);
+    countUp($("k-score"), cl + " / 30");
+    countUp($("s-clean"), String(cl));
     $("s-bar").style.width = Math.min(100, cl / 30 * 100) + "%";
     var last = days[days.length - 1];
     $("s-eta").textContent = cl >= 30 ? "Score can be published." : (30 - cl) + " more clean days needed — earliest " + fmtDay(addDays(last.day, 30 - cl + 1)) + " delivery.";
@@ -114,6 +114,16 @@
   }
 
   // ---- chart ----
+  var animOnce = false;
+  function countUp(el, text) {
+    var m = /^(\D*)(\d[\d,]*\.?\d*)(.*)$/.exec(text), reduce = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (!m || reduce) { el.textContent = text; return; }
+    var raw = m[2], target = parseFloat(raw.replace(/,/g, "")), dec = (raw.split(".")[1] || "").length, comma = raw.indexOf(",") > -1, t0 = null;
+    function fmt(v) { var s = v.toFixed(dec); return comma ? Number(s).toLocaleString("en-GB", { minimumFractionDigits: dec, maximumFractionDigits: dec }) : s; }
+    function tick(t) { if (!t0) t0 = t; var p = Math.min(1, (t - t0) / 1100), e = 1 - Math.pow(1 - p, 3);
+      el.textContent = m[1] + fmt(target * e) + m[3]; if (p < 1) requestAnimationFrame(tick); }
+    requestAnimationFrame(tick);
+  }
   function renderChart() {
     var series = current.series, bench = current.bench, box = $("chart-box");
     var keys = Object.keys(MODELS).filter(function (k) { return series[k]; });
@@ -154,16 +164,17 @@
     var band = "", back = "";
     for (h = 0; h < 24; h++) if (hi[h] !== null) band += (band ? "L" : "M") + x(h) + " " + y(hi[h]);
     for (h = 23; h >= 0; h--) if (lo[h] !== null) back += "L" + x(h) + " " + y(lo[h]);
-    if (band) s += '<path d="' + band + back + 'Z" fill="rgba(122,167,255,.12)"/>';
+    if (band) s += '<path d="' + band + back + 'Z"' + (animOnce ? ' class="fade"' : "") + ' fill="rgba(122,167,255,.12)"/>';
     function line(arr, fy, color, w, dash) {
       var d = ""; arr.forEach(function (v, i) { if (v !== null) d += (d ? "L" : "M") + x(i).toFixed(1) + " " + fy(v).toFixed(1); });
-      return d ? '<path d="' + d + '" fill="none" stroke="' + color + '" stroke-width="' + w + '"' + (dash ? ' stroke-dasharray="6 5"' : "") + "/>" : "";
+      var cls = animOnce ? (dash ? ' class="fade"' : ' class="draw" pathLength="1"') : "";
+      return d ? '<path d="' + d + '"' + cls + ' fill="none" stroke="' + color + '" stroke-width="' + w + '"' + (dash ? ' stroke-dasharray="6 5"' : "") + "/>" : "";
     }
     vis.forEach(function (k) { s += line(series[k], y, MODELS[k][1], narrow ? 1.6 : 2); });
     if (showB) s += line(bench, yb, BENCH[1], 2.4, true);
     s += '<line id="cursor" x1="0" x2="0" y1="' + T + '" y2="' + (T + ih) + '" stroke="#8d9ab5" stroke-dasharray="3 3" visibility="hidden"/>';
     s += '<rect id="hit" x="' + L + '" y="' + T + '" width="' + iw + '" height="' + ih + '" fill="transparent"/></svg><div class="tip" id="tip" hidden></div>';
-    box.innerHTML = s;
+    box.innerHTML = s; animOnce = false;
     // tooltip
     var hit = $("hit"), tip = $("tip"), cur = $("cursor");
     function show(ev) {
@@ -191,11 +202,11 @@
     $("s-day").textContent = lbl; $("s-day2").textContent = lbl;
     if (b) {
       var v = b.filter(function (z) { return z !== null; }), mean = v.reduce(function (a, c) { return a + c; }, 0) / v.length;
-      $("s-wmean").textContent = mw(mean);
+      countUp($("s-wmean"), mw(mean));
       $("s-wrange").textContent = "range " + mw(Math.min.apply(null, v)) + "–" + mw(Math.max.apply(null, v)) + " MW over " + v.length + " hours";
     } else { $("s-wmean").textContent = "n/a"; $("s-wrange").textContent = "WINDFOR was not captured in this snapshot."; }
     if (st) {
-      $("s-spread").textContent = st.avg.toFixed(1);
+      countUp($("s-spread"), st.avg.toFixed(1));
       $("s-spreadmax").textContent = "widest at " + ("0" + st.maxH).slice(-2) + ":00 UTC: " + st.max.toFixed(1) + " m/s between models";
     }
   }
@@ -206,7 +217,7 @@
     Promise.all([
       getText(path(day, ".csv")).then(parseCSV).then(function (r) { return modelSeries(r, delivery); }),
       getJSON(path(day, ".windfor.json")).then(function (j) { return benchSeries(j, delivery); }).catch(function () { return null; })
-    ]).then(function (res) { current = { series: res[0], bench: res[1], delivery: delivery }; renderChart(); renderDayStats(); })
+    ]).then(function (res) { current = { series: res[0], bench: res[1], delivery: delivery }; animOnce = true; renderChart(); renderDayStats(); })
       .catch(function () { $("chart-box").innerHTML = '<div class="empty">Could not load this snapshot.</div>'; });
   }
 
@@ -214,6 +225,20 @@
     var burger = $("burger"), nav = $("nav");
     burger.onclick = function () { var o = nav.classList.toggle("open"); burger.setAttribute("aria-expanded", o); };
     Array.prototype.forEach.call(nav.querySelectorAll("a"), function (a) { a.onclick = function () { nav.classList.remove("open"); }; });
+    // scroll reveal + scrollspy
+    var rvEls = document.querySelectorAll("section h2, section .sub, section .card, section .rule, section .gloss > div");
+    if ("IntersectionObserver" in window) {
+      Array.prototype.forEach.call(rvEls, function (el) {
+        var sib = Array.prototype.indexOf.call(el.parentNode.children, el);
+        el.classList.add("rv"); el.style.transitionDelay = Math.min(sib, 7) * 60 + "ms";
+      });
+      var io = new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } }); }, { rootMargin: "0px 0px -8% 0px" });
+      Array.prototype.forEach.call(rvEls, function (el) { io.observe(el); });
+      var links = {}; Array.prototype.forEach.call(nav.querySelectorAll("a"), function (a) { links[a.getAttribute("href").slice(1)] = a; });
+      var spy = new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.isIntersecting) {
+        Object.keys(links).forEach(function (k) { links[k].classList.toggle("active", k === e.target.id); }); } }); }, { rootMargin: "-40% 0px -55% 0px" });
+      Array.prototype.forEach.call(document.querySelectorAll("section[id]"), function (s) { spy.observe(s); });
+    }
     var rt; window.addEventListener("resize", function () { clearTimeout(rt); rt = setTimeout(function () { if (current) renderChart(); }, 150); });
     loadIndex().then(function (idx) {
       idx.days = (idx.days || []).sort(function (a, b) { return a.day < b.day ? -1 : 1; });
