@@ -239,6 +239,11 @@
         Object.keys(links).forEach(function (k) { links[k].classList.toggle("active", k === e.target.id); }); } }); }, { rootMargin: "-40% 0px -55% 0px" });
       Array.prototype.forEach.call(document.querySelectorAll("section[id]"), function (s) { spy.observe(s); });
     }
+    // cursor spotlight
+    document.addEventListener("pointermove", function (ev) {
+      var el = ev.target.closest && ev.target.closest(".card,.rule,.gloss > div"); if (!el) return;
+      var r = el.getBoundingClientRect(); el.style.setProperty("--mx", (ev.clientX - r.left) + "px"); el.style.setProperty("--my", (ev.clientY - r.top) + "px");
+    });
     var rt; window.addEventListener("resize", function () { clearTimeout(rt); rt = setTimeout(function () { if (current) renderChart(); }, 150); });
     loadIndex().then(function (idx) {
       idx.days = (idx.days || []).sort(function (a, b) { return a.day < b.day ? -1 : 1; });

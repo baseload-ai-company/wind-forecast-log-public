@@ -6,6 +6,8 @@
 <title>GB Wind Lab · Baseload AI</title>
 <meta name="description" content="Forecasting Great Britain's wind generation with free, public data only — every forecast timestamped before the outcome is known.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230b1220'/%3E%3Cpath d='M6 20c4-6 8 2 12-4s6-2 8-4' stroke='%234fd1c5' stroke-width='3' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/style.css">
 </head>
 <body>
@@ -16,9 +18,9 @@
 </div></header>
 
 <main>
-<div class="wrap hero"><svg class="winds" aria-hidden="true" viewBox="0 0 1200 400" preserveAspectRatio="none"><path d="M-50 90 C200 60 400 130 650 90 S1000 50 1250 100"/><path d="M-50 180 C250 150 450 220 700 175 S1050 140 1250 190"/><path d="M-50 270 C200 240 420 300 680 260 S1020 230 1250 280"/><path d="M-50 340 C260 320 480 370 720 335 S1060 310 1250 350"/></svg>
+<div class="wrap hero"><div class="fx" aria-hidden="true"><i class="grid"></i><i class="orb o1"></i><i class="orb o2"></i><i class="orb o3"></i><i class="beam"></i></div>
   <div class="eyebrow">Open forecasting experiment</div>
-  <h1>Can free data forecast Great&nbsp;Britain's wind?</h1>
+  <h1>Can free data forecast <span class="glow">Great&nbsp;Britain's wind?</span></h1>
   <p class="lead">Every morning we snapshot next-day weather forecasts from seven models across twenty GB wind locations and commit them to a public log <b>before</b> the outcome is known. Every score on this page comes from that log — never from a backtest.</p>
   <div class="kpis">
     <div class="kpi"><div class="v"><span id="k-days">–</span> <em>days</em></div><div class="l">logged</div></div>
