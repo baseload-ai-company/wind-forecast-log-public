@@ -226,7 +226,7 @@
     burger.onclick = function () { var o = nav.classList.toggle("open"); burger.setAttribute("aria-expanded", o); };
     Array.prototype.forEach.call(nav.querySelectorAll("a"), function (a) { a.onclick = function () { nav.classList.remove("open"); }; });
     // scroll reveal + scrollspy
-    var rvEls = document.querySelectorAll("section h2, section .sub, section .card, section .rule, section .gloss > div");
+    var rvEls = document.querySelectorAll("section .num, section h2, section .sub, section .card, section .rule, section .gloss > div, section .stage, section .ctaband");
     if ("IntersectionObserver" in window) {
       Array.prototype.forEach.call(rvEls, function (el) {
         var sib = Array.prototype.indexOf.call(el.parentNode.children, el);
