@@ -189,3 +189,5 @@ h2{font-size:clamp(26px,3.2vw,40px);line-height:1.15;letter-spacing:-.4px;max-wi
 @media(max-width:820px){.steps,.road{grid-template-columns:1fr}.hero{min-height:auto}h2{font-size:26px}.ctaband{padding:20px}}
 
 .ctitle{font-family:var(--mono);font-size:12px;color:var(--mute);margin:18px 0 6px;letter-spacing:.4px}.legend+.ctitle{margin-top:8px}
+.ctitle .k{display:inline-block;width:18px;height:0;vertical-align:middle;margin:0 6px 0 10px;border-top:3px solid #68d391}.ctitle .k.fc{border-top:2px dashed #e6ebf5}
+.chart text.pending{fill:#f6ad55;font-size:12px}

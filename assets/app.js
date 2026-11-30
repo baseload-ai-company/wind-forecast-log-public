@@ -7,7 +7,7 @@
     meteofrance_seamless: ["Météo-France", "#f687b3"], knmi_seamless: ["KNMI", "#b794f4"], dmi_seamless: ["DMI", "#68d391"],
     gfs_seamless: ["NOAA GFS", "#fbd38d"]
   };
-  var BENCH = ["Elexon WINDFOR", "#e6ebf5"];
+  var BENCH = ["Elexon WINDFOR", "#e6ebf5"], ACT = ["Outturn", "#68d391"];
   var hidden = {}, current = null;
 
   function $(id) { return document.getElementById(id); }
@@ -76,6 +76,16 @@
       var t = r.startTime || ""; if (t.slice(0, 10) !== delivery || t.slice(14, 16) !== "00") return;
       var g = parseFloat(r.generation); if (isFinite(g)) s[parseInt(t.slice(11, 13), 10)] = g;
     });
+    return s.some(function (v) { return v !== null; }) ? s : null;
+  }
+  // hourly mean MW of metered outturn (half-hours :00 and :30) for the UTC delivery day
+  function actualSeries(js, delivery) {
+    var acc = [], s = [];
+    ((js && js.data) || []).forEach(function (r) {
+      var t = r.startTime || "", g = parseFloat(r.generation); if (t.slice(0, 10) !== delivery || !isFinite(g)) return;
+      var h = parseInt(t.slice(11, 13), 10); (acc[h] = acc[h] || []).push(g);
+    });
+    for (var h = 0; h < 24; h++) s[h] = acc[h] ? acc[h].reduce(function (a, b) { return a + b; }, 0) / acc[h].length : null;
     return s.some(function (v) { return v !== null; }) ? s : null;
   }
   function spreadStats(series) {
@@ -185,21 +195,31 @@
       };
       finish(m);
     }
-    // WINDFOR (MW)
-    if (bench) {
-      var bv = bench.filter(function (z) { return z !== null; }), bmax = Math.ceil(Math.max.apply(null, bv) / 4000) * 4000;
-      var Wb = bbox.clientWidth || 1000, b = frame(bbox, Wb < 600 ? 200 : 240, "MW", bmax, 4, function (v) { return Wb < 600 ? Math.round(v / 1000) + "k" : mw(v); });
-      var area = "";
-      bench.forEach(function (v, i) { if (v !== null) area += (area ? "L" : "M") + b.x(i).toFixed(1) + " " + b.y(v).toFixed(1); });
+    // GB wind generation (MW): WINDFOR forecast vs metered outturn
+    var act = current.actual;
+    if (bench || act) {
+      var gv = (bench || []).concat(act || []).filter(function (z) { return z !== null; }), bmax = Math.ceil(Math.max.apply(null, gv) / 4000) * 4000;
+      var Wb = bbox.clientWidth || 1000, b = frame(bbox, Wb < 600 ? 220 : 260, "MW", bmax, 4, function (v) { return Wb < 600 ? Math.round(v / 1000) + "k" : mw(v); });
+      var base = act || bench, area = "";
+      base.forEach(function (v, i) { if (v !== null) area += (area ? "L" : "M") + b.x(i).toFixed(1) + " " + b.y(v).toFixed(1); });
       if (area) {
-        var first = bench.findIndex(function (v) { return v !== null; }), last = 23 - bench.slice().reverse().findIndex(function (v) { return v !== null; });
-        b.svg += '<defs><linearGradient id="wf" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e6ebf5" stop-opacity=".22"/><stop offset="1" stop-color="#e6ebf5" stop-opacity="0"/></linearGradient></defs>';
+        var first = base.findIndex(function (v) { return v !== null; }), last = 23 - base.slice().reverse().findIndex(function (v) { return v !== null; });
+        var col = act ? ACT[1] : BENCH[1];
+        b.svg += '<defs><linearGradient id="wf" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + col + '" stop-opacity=".22"/><stop offset="1" stop-color="' + col + '" stop-opacity="0"/></linearGradient></defs>';
         b.svg += '<path d="' + area + "L" + b.x(last) + " " + b.y(0) + "L" + b.x(first) + " " + b.y(0) + 'Z"' + (animOnce ? ' class="fade"' : "") + ' fill="url(#wf)"/>';
       }
-      b.svg += path(b, bench, BENCH[1], 2.4, ' class="draw" pathLength="1"');
-      b.rows = function (hh) { return bench[hh] !== null ? ['<div><i style="background:' + BENCH[1] + '"></i>WINDFOR: ' + mw(bench[hh]) + " MW</div>"] : []; };
+      if (act) b.svg += path(b, act, ACT[1], 2.6, ' class="draw" pathLength="1"');
+      if (bench) b.svg += path(b, bench, BENCH[1], 2, ' class="fade"').replace("/>", ' stroke-dasharray="6 5"/>');
+      if (!act) b.svg += '<text class="pending" x="' + (b.L + b.iw - 8) + '" y="' + (b.T + 16) + '" text-anchor="end">Outturn pending · published after delivery</text>';
+      b.rows = function (hh) {
+        var r = [];
+        if (act && act[hh] !== null) r.push('<div><i style="background:' + ACT[1] + '"></i>Outturn: ' + mw(act[hh]) + " MW</div>");
+        if (bench && bench[hh] !== null) r.push('<div><i style="background:' + BENCH[1] + '"></i>WINDFOR: ' + mw(bench[hh]) + " MW</div>");
+        if (act && bench && act[hh] !== null && bench[hh] !== null) r.push("<div>WINDFOR error: " + (bench[hh] - act[hh] > 0 ? "+" : "") + mw(bench[hh] - act[hh]) + " MW</div>");
+        return r;
+      };
       finish(b);
-    } else bbox.innerHTML = '<div class="empty">WINDFOR was not captured in this snapshot.</div>';
+    } else bbox.innerHTML = '<div class="empty">No GB wind generation data for this day yet.</div>';
     animOnce = false;
     // shared hover: same hour highlighted in both charts
     function show(src, ev) {
@@ -240,8 +260,9 @@
     $("chart-box").innerHTML = '<div class="empty">Loading…</div>'; $("bench-box").innerHTML = "";
     Promise.all([
       getText(path(day, ".csv")).then(parseCSV).then(function (r) { return modelSeries(r, delivery); }),
-      getJSON(path(day, ".windfor.json")).then(function (j) { return benchSeries(j, delivery); }).catch(function () { return null; })
-    ]).then(function (res) { current = { series: res[0], bench: res[1], delivery: delivery }; animOnce = true; renderChart(); renderDayStats(); })
+      getJSON(path(day, ".windfor.json")).then(function (j) { return benchSeries(j, delivery); }).catch(function () { return null; }),
+      getJSON("forecasts/actuals/" + delivery.slice(0, 4) + "/" + delivery.slice(5, 7) + "/" + delivery + ".json").then(function (j) { return actualSeries(j, delivery); }).catch(function () { return null; })
+    ]).then(function (res) { current = { series: res[0], bench: res[1], actual: res[2], delivery: delivery }; animOnce = true; renderChart(); renderDayStats(); })
       .catch(function () { $("chart-box").innerHTML = '<div class="empty">Could not load this snapshot.</div>'; });
   }
 
@@ -278,5 +299,5 @@
       if (real.length) showDay(real[real.length - 1].day); else $("chart-box").innerHTML = '<div class="empty">No snapshots yet.</div>';
     }).catch(function () { $("status-rows").innerHTML = '<tr><td colspan="6" class="empty">Log not reachable right now.</td></tr>'; });
   }
-  if (typeof module !== "undefined") module.exports = { parseCSV: parseCSV, modelSeries: modelSeries, benchSeries: benchSeries, summarise: summarise, lateMin: lateMin, clean: clean, spreadStats: spreadStats };
+  if (typeof module !== "undefined") module.exports = { parseCSV: parseCSV, modelSeries: modelSeries, benchSeries: benchSeries, actualSeries: actualSeries, summarise: summarise, lateMin: lateMin, clean: clean, spreadStats: spreadStats };
 })();
