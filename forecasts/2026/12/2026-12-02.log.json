@@ -1,0 +1,38 @@
+{
+ "fetched_at_utc": "2026-12-02T07:09:52+00:00",
+ "points": 20,
+ "models": {
+  "ecmwf_ifs": {
+   "status": "ok",
+   "rows": 960
+  },
+  "ukmo_seamless": {
+   "status": "ok",
+   "rows": 960
+  },
+  "icon_seamless": {
+   "status": "ok",
+   "rows": 960
+  },
+  "meteofrance_seamless": {
+   "status": "ok",
+   "rows": 960
+  },
+  "knmi_seamless": {
+   "status": "ok",
+   "rows": 960
+  },
+  "dmi_seamless": {
+   "status": "ok",
+   "rows": 960
+  },
+  "gfs_seamless": {
+   "status": "ok",
+   "rows": 960
+  }
+ },
+ "benchmark": {
+  "status": "ok",
+  "bytes": 8965
+ }
+}

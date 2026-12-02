@@ -1,7 +1,7 @@
 {
  "delivery_day": "2026-11-27",
- "fetched_at_utc": "2026-12-01T07:12:15+00:00",
- "frozen": false,
+ "fetched_at_utc": "2026-12-02T07:09:52+00:00",
+ "frozen": true,
  "source": "Elexon FUELHH WIND (MW)",
  "periods": 48,
  "data": [
