@@ -1,0 +1,38 @@
+{
+ "fetched_at_utc": "2026-12-10T06:44:29+00:00",
+ "points": 20,
+ "models": {
+  "ecmwf_ifs": {
+   "status": "ok",
+   "rows": 960
+  },
+  "ukmo_seamless": {
+   "status": "ok",
+   "rows": 960
+  },
+  "icon_seamless": {
+   "status": "ok",
+   "rows": 960
+  },
+  "meteofrance_seamless": {
+   "status": "error",
+   "detail": "The read operation timed out "
+  },
+  "knmi_seamless": {
+   "status": "ok",
+   "rows": 960
+  },
+  "dmi_seamless": {
+   "status": "error",
+   "detail": "<urlopen error _ssl.c:994: The handshake operation timed out> "
+  },
+  "gfs_seamless": {
+   "status": "ok",
+   "rows": 960
+  }
+ },
+ "benchmark": {
+  "status": "ok",
+  "bytes": 9144
+ }
+}
