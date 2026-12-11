@@ -1,0 +1,201 @@
+{
+ "delivery_day": "2026-12-10",
+ "fetched_at_utc": "2026-12-11T06:33:49+00:00",
+ "frozen": false,
+ "source": "Elexon FUELHH WIND (MW)",
+ "periods": 48,
+ "data": [
+  {
+   "startTime": "2026-12-10T00:00:00Z",
+   "generation": 11137
+  },
+  {
+   "startTime": "2026-12-10T00:30:00Z",
+   "generation": 11878
+  },
+  {
+   "startTime": "2026-12-10T01:00:00Z",
+   "generation": 13311
+  },
+  {
+   "startTime": "2026-12-10T01:30:00Z",
+   "generation": 14294
+  },
+  {
+   "startTime": "2026-12-10T02:00:00Z",
+   "generation": 15639
+  },
+  {
+   "startTime": "2026-12-10T02:30:00Z",
+   "generation": 16549
+  },
+  {
+   "startTime": "2026-12-10T03:00:00Z",
+   "generation": 17625
+  },
+  {
+   "startTime": "2026-12-10T03:30:00Z",
+   "generation": 18030
+  },
+  {
+   "startTime": "2026-12-10T04:00:00Z",
+   "generation": 18135
+  },
+  {
+   "startTime": "2026-12-10T04:30:00Z",
+   "generation": 17934
+  },
+  {
+   "startTime": "2026-12-10T05:00:00Z",
+   "generation": 17394
+  },
+  {
+   "startTime": "2026-12-10T05:30:00Z",
+   "generation": 17438
+  },
+  {
+   "startTime": "2026-12-10T06:00:00Z",
+   "generation": 17235
+  },
+  {
+   "startTime": "2026-12-10T06:30:00Z",
+   "generation": 16949
+  },
+  {
+   "startTime": "2026-12-10T07:00:00Z",
+   "generation": 17345
+  },
+  {
+   "startTime": "2026-12-10T07:30:00Z",
+   "generation": 17471
+  },
+  {
+   "startTime": "2026-12-10T08:00:00Z",
+   "generation": 17200
+  },
+  {
+   "startTime": "2026-12-10T08:30:00Z",
+   "generation": 17555
+  },
+  {
+   "startTime": "2026-12-10T09:00:00Z",
+   "generation": 17987
+  },
+  {
+   "startTime": "2026-12-10T09:30:00Z",
+   "generation": 18526
+  },
+  {
+   "startTime": "2026-12-10T10:00:00Z",
+   "generation": 18497
+  },
+  {
+   "startTime": "2026-12-10T10:30:00Z",
+   "generation": 18517
+  },
+  {
+   "startTime": "2026-12-10T11:00:00Z",
+   "generation": 18743
+  },
+  {
+   "startTime": "2026-12-10T11:30:00Z",
+   "generation": 18719
+  },
+  {
+   "startTime": "2026-12-10T12:00:00Z",
+   "generation": 18545
+  },
+  {
+   "startTime": "2026-12-10T12:30:00Z",
+   "generation": 18572
+  },
+  {
+   "startTime": "2026-12-10T13:00:00Z",
+   "generation": 18594
+  },
+  {
+   "startTime": "2026-12-10T13:30:00Z",
+   "generation": 18326
+  },
+  {
+   "startTime": "2026-12-10T14:00:00Z",
+   "generation": 18314
+  },
+  {
+   "startTime": "2026-12-10T14:30:00Z",
+   "generation": 18326
+  },
+  {
+   "startTime": "2026-12-10T15:00:00Z",
+   "generation": 17963
+  },
+  {
+   "startTime": "2026-12-10T15:30:00Z",
+   "generation": 17587
+  },
+  {
+   "startTime": "2026-12-10T16:00:00Z",
+   "generation": 17179
+  },
+  {
+   "startTime": "2026-12-10T16:30:00Z",
+   "generation": 16770
+  },
+  {
+   "startTime": "2026-12-10T17:00:00Z",
+   "generation": 16309
+  },
+  {
+   "startTime": "2026-12-10T17:30:00Z",
+   "generation": 16029
+  },
+  {
+   "startTime": "2026-12-10T18:00:00Z",
+   "generation": 15553
+  },
+  {
+   "startTime": "2026-12-10T18:30:00Z",
+   "generation": 15496
+  },
+  {
+   "startTime": "2026-12-10T19:00:00Z",
+   "generation": 15653
+  },
+  {
+   "startTime": "2026-12-10T19:30:00Z",
+   "generation": 15131
+  },
+  {
+   "startTime": "2026-12-10T20:00:00Z",
+   "generation": 14888
+  },
+  {
+   "startTime": "2026-12-10T20:30:00Z",
+   "generation": 14160
+  },
+  {
+   "startTime": "2026-12-10T21:00:00Z",
+   "generation": 13707
+  },
+  {
+   "startTime": "2026-12-10T21:30:00Z",
+   "generation": 13412
+  },
+  {
+   "startTime": "2026-12-10T22:00:00Z",
+   "generation": 13545
+  },
+  {
+   "startTime": "2026-12-10T22:30:00Z",
+   "generation": 13421
+  },
+  {
+   "startTime": "2026-12-10T23:00:00Z",
+   "generation": 12972
+  },
+  {
+   "startTime": "2026-12-10T23:30:00Z",
+   "generation": 12736
+  }
+ ]
+}
