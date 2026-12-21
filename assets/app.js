@@ -261,7 +261,7 @@
     Promise.all([
       getText(path(day, ".csv")).then(parseCSV).then(function (r) { return modelSeries(r, delivery); }),
       getJSON(path(day, ".windfor.json")).then(function (j) { return benchSeries(j, delivery); }).catch(function () { return null; }),
-      getJSON("forecasts/actuals/" + delivery.slice(0, 4) + "/" + delivery.slice(5, 7) + "/" + delivery + ".json").then(function (j) { return actualSeries(j, delivery); }).catch(function () { return null; })
+      getJSON("forecasts/actuals_b1630/" + delivery.slice(0, 4) + "/" + delivery.slice(5, 7) + "/" + delivery + ".json").then(function (j) { return actualSeries(j, delivery); }).catch(function () { return null; })
     ]).then(function (res) { current = { series: res[0], bench: res[1], actual: res[2], delivery: delivery }; animOnce = true; renderChart(); renderDayStats(); })
       .catch(function () { $("chart-box").innerHTML = '<div class="empty">Could not load this snapshot.</div>'; });
   }
@@ -296,7 +296,7 @@
       var real = idx.days.filter(function (e) { return !e.test; }), sel = $("day");
       sel.innerHTML = real.slice().reverse().map(function (e) { return '<option value="' + e.day + '">Delivery ' + fmtDay(addDays(e.day, 1)) + " (snapshot " + fmtDay(e.day) + ")</option>"; }).join("");
       sel.onchange = function () { showDay(sel.value); };
-      if (real.length) showDay(real[real.length - 1].day); else $("chart-box").innerHTML = '<div class="empty">No snapshots yet.</div>';
+      if (real.length) showDay(real[real.length - 1].day); else $("chart-box").innerHTML = '<div class="empty">No model data for this day.</div>';
     }).catch(function () { $("status-rows").innerHTML = '<tr><td colspan="6" class="empty">Log not reachable right now.</td></tr>'; });
   }
   if (typeof module !== "undefined") module.exports = { parseCSV: parseCSV, modelSeries: modelSeries, benchSeries: benchSeries, actualSeries: actualSeries, summarise: summarise, lateMin: lateMin, clean: clean, spreadStats: spreadStats };
