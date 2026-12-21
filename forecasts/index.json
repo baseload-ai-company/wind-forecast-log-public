@@ -161,7 +161,14 @@
    "models_ok": 6,
    "models": 7,
    "benchmark": "ok"
+  },
+  {
+   "day": "2026-12-21",
+   "fetched_at_utc": "2026-12-21T05:54:11+00:00",
+   "models_ok": 6,
+   "models": 7,
+   "benchmark": "ok"
   }
  ],
- "updated": "2026-12-20T05:29:40+00:00"
+ "updated": "2026-12-21T05:54:11+00:00"
 }
