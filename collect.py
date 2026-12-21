@@ -5,7 +5,8 @@ Fetches the forecast as it is available at fetch time from Open-Meteo for every
 model and point, keeps the hours of D+1 and D+2 (UTC), and writes one
 append-only CSV per day. Also snapshots Elexon's latest wind forecast
 (benchmark, with publishTime) at the same moment, and refreshes metered wind
-outturn (Elexon FUELHH) for the last 5 delivery days, frozen at D+5.
+outturn (Elexon FUELHH, and B1630 onshore + offshore) for recent delivery days,
+frozen at D+5.
 Stdlib only. Weather data by Open-Meteo.com (CC BY 4.0).
 """
 import csv
@@ -74,46 +75,73 @@ ELEXON = "https://data.elexon.co.uk/bmrs/api/v1"
 ACTUAL_DAYS_BACK = 5  # actuals are re-fetched until D+5, then frozen (rule 4)
 
 
-def collect_actuals(root, now):
-    """Metered GB wind outturn (Elexon FUELHH, fuelType WIND, MW, half-hourly) per UTC delivery day.
+def _fuelhh(d):
+    q = urllib.parse.urlencode({"settlementDateFrom": (d - timedelta(days=1)).isoformat(),
+                                "settlementDateTo": (d + timedelta(days=1)).isoformat(),
+                                "fuelType": "WIND", "format": "json"})
+    req = urllib.request.Request(ELEXON + "/datasets/FUELHH?" + q, headers={"User-Agent": "baseload-ai-wind-log/1.0"})
+    with urllib.request.urlopen(req, timeout=60) as r:
+        js = json.load(r)
+    rows = js.get("data", js) if isinstance(js, dict) else js
+    return [{"startTime": x["startTime"], "generation": x["generation"]} for x in rows]
 
-    Same transmission-metered scope as WINDFOR. Files under forecasts/actuals/YYYY/MM/<day>.json.
-    A day is re-fetched each run until it is ACTUAL_DAYS_BACK days old, then written once more
-    with frozen=true and never touched again. Isolated: a failure never blocks the weather log.
+
+def _b1630(d):
+    """B1630 actual generation per type: Wind Onshore + Wind Offshore summed per half-hour (MW)."""
+    q = urllib.parse.urlencode({"from": (d - timedelta(days=1)).isoformat(), "to": (d + timedelta(days=1)).isoformat(),
+                                "settlementPeriodFrom": 1, "settlementPeriodTo": 50, "format": "json"})
+    req = urllib.request.Request(ELEXON + "/generation/actual/per-type/wind-and-solar?" + q, headers={"User-Agent": "baseload-ai-wind-log/1.0"})
+    with urllib.request.urlopen(req, timeout=60) as r:
+        js = json.load(r)
+    rows = js.get("data", js) if isinstance(js, dict) else js
+    acc, parts = {}, {}
+    for x in rows:
+        if str(x.get("psrType", "")).startswith("Wind"):
+            acc[x["startTime"]] = acc.get(x["startTime"], 0) + float(x["quantity"])
+            parts[x["startTime"]] = parts.get(x["startTime"], 0) + 1
+    return [{"startTime": t, "generation": v} for t, v in acc.items() if parts[t] == 2]  # both onshore and offshore present
+
+
+SOURCES = {  # folder -> (fetcher, label, days back to keep refreshing/backfilling)
+    "actuals": (_fuelhh, "Elexon FUELHH WIND (MW)", ACTUAL_DAYS_BACK),
+    "actuals_b1630": (_b1630, "Elexon B1630 Wind Onshore + Offshore (MW)", 30),
+}
+
+
+def collect_actuals(root, now):
+    """Metered GB wind outturn per UTC delivery day, one folder per source under forecasts/.
+
+    FUELHH: transmission-metered wind by fuel type. B1630: actual generation per type (onshore + offshore),
+    added 21 Dec 2026 because WINDFOR's scope matches it better than FUELHH. A day is re-fetched each run until
+    it is ACTUAL_DAYS_BACK days old and complete (48 half-hours), then written with frozen=true and never touched
+    again; older days missing from a source are backfilled once. Isolated: a failure never blocks the weather log.
     """
     today = now.date()
     out = {}
-    for back in range(1, ACTUAL_DAYS_BACK + 1):
-        d = today - timedelta(days=back)
-        path = os.path.join(root, "forecasts", "actuals", f"{d:%Y}", f"{d:%m}", f"{d.isoformat()}.json")
-        try:
-            with open(path, encoding="utf-8") as f:
-                if json.load(f).get("frozen"):
-                    out[d.isoformat()] = "frozen"
+    for folder, (fetch_fn, label, back_max) in SOURCES.items():
+        for back in range(1, back_max + 1):
+            d = today - timedelta(days=back)
+            path = os.path.join(root, "forecasts", folder, f"{d:%Y}", f"{d:%m}", f"{d.isoformat()}.json")
+            key = folder + ":" + d.isoformat()
+            try:
+                with open(path, encoding="utf-8") as f:
+                    if json.load(f).get("frozen"):
+                        continue
+            except (OSError, ValueError):
+                pass
+            try:
+                data = sorted((x for x in fetch_fn(d) if str(x["startTime"])[:10] == d.isoformat()), key=lambda x: x["startTime"])
+                if not data:  # never overwrite with an empty response
+                    out[key] = "empty"
                     continue
-        except (OSError, ValueError):
-            pass
-        try:
-            q = urllib.parse.urlencode({"settlementDateFrom": (d - timedelta(days=1)).isoformat(),
-                                        "settlementDateTo": (d + timedelta(days=1)).isoformat(),
-                                        "fuelType": "WIND", "format": "json"})
-            req = urllib.request.Request(ELEXON + "/datasets/FUELHH?" + q, headers={"User-Agent": "baseload-ai-wind-log/1.0"})
-            with urllib.request.urlopen(req, timeout=60) as r:
-                js = json.load(r)
-            rows = js.get("data", js) if isinstance(js, dict) else js
-            data = sorted(({"startTime": x["startTime"], "generation": x["generation"]} for x in rows
-                           if str(x.get("startTime", ""))[:10] == d.isoformat()), key=lambda x: x["startTime"])
-            if not data:  # never overwrite with an empty response
-                out[d.isoformat()] = "empty"
-                continue
-            os.makedirs(os.path.dirname(path), exist_ok=True)
-            with open(path, "w", encoding="utf-8") as f:
-                json.dump({"delivery_day": d.isoformat(), "fetched_at_utc": now.isoformat(timespec="seconds"),
-                           "frozen": back >= ACTUAL_DAYS_BACK and len(data) == 48, "source": "Elexon FUELHH WIND (MW)",
-                           "periods": len(data), "data": data}, f, indent=1)
-            out[d.isoformat()] = f"ok {len(data)}"
-        except Exception as e:  # noqa: BLE001
-            out[d.isoformat()] = "error " + str(e)[:120]
+                os.makedirs(os.path.dirname(path), exist_ok=True)
+                with open(path, "w", encoding="utf-8") as f:
+                    json.dump({"delivery_day": d.isoformat(), "fetched_at_utc": now.isoformat(timespec="seconds"),
+                               "frozen": back >= ACTUAL_DAYS_BACK and len(data) == 48, "source": label,
+                               "periods": len(data), "data": data}, f, indent=1)
+                out[key] = f"ok {len(data)}"
+            except Exception as e:  # noqa: BLE001
+                out[key] = "error " + str(e)[:120]
     return out
 
 
@@ -159,7 +187,8 @@ def main():
     os.makedirs(out_dir, exist_ok=True)
     base = os.path.join(out_dir, f"{day.isoformat()}")
     if os.path.exists(base + ".csv"):
-        sys.exit("Append-only: file for today already exists, not overwriting")
+        print("Append-only: today's snapshot already exists, not overwriting (actuals above still refreshed)")
+        return
     fields = ["fetched_at_utc", "model", "point_id", "lat", "lon", "time_utc"] + VARIABLES
     with open(base + ".csv", "w", newline="", encoding="utf-8") as f:
         w = csv.DictWriter(f, fieldnames=fields)
