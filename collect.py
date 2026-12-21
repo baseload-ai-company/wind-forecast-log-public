@@ -59,9 +59,15 @@ def fetch(model, points):
     }
     url = API + "?" + urllib.parse.urlencode(params)
     req = urllib.request.Request(url, headers={"User-Agent": "baseload-ai-wind-log/1.0"})
-    with urllib.request.urlopen(req, timeout=60) as r:
-        data = json.load(r)
-    return data if isinstance(data, list) else [data]
+    for attempt in range(3):  # transient TLS/timeout errors (seen on DMI) must not cost a clean day
+        try:
+            with urllib.request.urlopen(req, timeout=60) as r:
+                data = json.load(r)
+            return data if isinstance(data, list) else [data]
+        except (urllib.error.URLError, TimeoutError):
+            if attempt == 2:
+                raise
+            time.sleep(15 * (attempt + 1))
 
 
 ELEXON = "https://data.elexon.co.uk/bmrs/api/v1"
