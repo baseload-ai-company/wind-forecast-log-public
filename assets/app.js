@@ -7,7 +7,7 @@
     meteofrance_seamless: ["Météo-France", "#f687b3"], knmi_seamless: ["KNMI", "#b794f4"], dmi_seamless: ["DMI", "#68d391"],
     gfs_seamless: ["NOAA GFS", "#fbd38d"]
   };
-  var BENCH = ["Elexon WINDFOR", "#e6ebf5"], ACT = ["Outturn", "#68d391"];
+  var BENCH = ["Elexon WINDFOR", "#e6ebf5"], ACT = ["Outturn", "#68d391"], OURS = ["Our forecast (trial)", "#ff9f43"];
   var hidden = {}, current = null;
 
   function $(id) { return document.getElementById(id); }
@@ -196,11 +196,12 @@
       finish(m);
     }
     // GB wind generation (MW): WINDFOR forecast vs metered outturn
-    var act = current.actual;
-    if (bench || act) {
-      var gv = (bench || []).concat(act || []).filter(function (z) { return z !== null; }), bmax = Math.ceil(Math.max.apply(null, gv) / 4000) * 4000;
+    var act = current.actual, ours = current.ours;
+    bbox.previousElementSibling.innerHTML = "GB wind generation (MW) · " + (ours ? '<span class="k" style="border-top-color:' + OURS[1] + '"></span>' + OURS[0] + " " : "") + '<span class="k act"></span>Outturn <span class="k fc"></span>Elexon WINDFOR';
+    if (bench || act || ours) {
+      var gv = (bench || []).concat(act || [], ours || []).filter(function (z) { return z !== null; }), bmax = Math.ceil(Math.max.apply(null, gv) / 4000) * 4000;
       var Wb = bbox.clientWidth || 1000, b = frame(bbox, Wb < 600 ? 220 : 260, "MW", bmax, 4, function (v) { return Wb < 600 ? Math.round(v / 1000) + "k" : mw(v); });
-      var base = act || bench, area = "";
+      var base = act || bench || ours, area = "";
       base.forEach(function (v, i) { if (v !== null) area += (area ? "L" : "M") + b.x(i).toFixed(1) + " " + b.y(v).toFixed(1); });
       if (area) {
         var first = base.findIndex(function (v) { return v !== null; }), last = 23 - base.slice().reverse().findIndex(function (v) { return v !== null; });
@@ -210,9 +211,11 @@
       }
       if (act) b.svg += path(b, act, ACT[1], 2.6, ' class="draw" pathLength="1"');
       if (bench) b.svg += path(b, bench, BENCH[1], 2, ' class="fade"').replace("/>", ' stroke-dasharray="6 5"/>');
-      if (!act) b.svg += '<text class="pending" x="' + (b.L + b.iw - 8) + '" y="' + (b.T + 16) + '" text-anchor="end">Outturn pending · published after delivery</text>';
+      if (ours) b.svg += path(b, ours, OURS[1], 2.6, ' class="draw" pathLength="1"');
+      if (!act) b.svg += '<text class="pending" x="' + (b.L + b.iw - 8) + '" y="' + (b.T + b.ih - 12) + '" text-anchor="end">Outturn pending · published after delivery</text>';
       b.rows = function (hh) {
         var r = [];
+        if (ours && ours[hh] !== null) r.push('<div><i style="background:' + OURS[1] + '"></i>' + OURS[0] + ": " + mw(ours[hh]) + " MW</div>");
         if (act && act[hh] !== null) r.push('<div><i style="background:' + ACT[1] + '"></i>Outturn: ' + mw(act[hh]) + " MW</div>");
         if (bench && bench[hh] !== null) r.push('<div><i style="background:' + BENCH[1] + '"></i>WINDFOR: ' + mw(bench[hh]) + " MW</div>");
         if (act && bench && act[hh] !== null && bench[hh] !== null) r.push("<div>WINDFOR error: " + (bench[hh] - act[hh] > 0 ? "+" : "") + mw(bench[hh] - act[hh]) + " MW</div>");
@@ -261,8 +264,9 @@
     Promise.all([
       getText(path(day, ".csv")).then(parseCSV).then(function (r) { return modelSeries(r, delivery); }),
       getJSON(path(day, ".windfor.json")).then(function (j) { return benchSeries(j, delivery); }).catch(function () { return null; }),
-      getJSON("forecasts/actuals_b1630/" + delivery.slice(0, 4) + "/" + delivery.slice(5, 7) + "/" + delivery + ".json").then(function (j) { return actualSeries(j, delivery); }).catch(function () { return null; })
-    ]).then(function (res) { current = { series: res[0], bench: res[1], actual: res[2], delivery: delivery }; animOnce = true; renderChart(); renderDayStats(); })
+      getJSON("forecasts/actuals_b1630/" + delivery.slice(0, 4) + "/" + delivery.slice(5, 7) + "/" + delivery + ".json").then(function (j) { return actualSeries(j, delivery); }).catch(function () { return null; }),
+      getJSON("forecasts/model/" + delivery.slice(0, 4) + "/" + delivery.slice(5, 7) + "/" + delivery + ".json").then(function (j) { return j.delivery === delivery && j.forecast_mw.length === 24 ? j.forecast_mw : null; }).catch(function () { return null; })
+    ]).then(function (res) { current = { series: res[0], bench: res[1], actual: res[2], ours: res[3], delivery: delivery }; animOnce = true; renderChart(); renderDayStats(); })
       .catch(function () { $("chart-box").innerHTML = '<div class="empty">Could not load this snapshot.</div>'; });
   }
 

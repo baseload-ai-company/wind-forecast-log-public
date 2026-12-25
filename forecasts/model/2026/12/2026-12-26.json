@@ -1,0 +1,11 @@
+{
+ "delivery": "2026-12-26",
+ "models": ["dmi_seamless", "ecmwf_ifs", "gfs_seamless", "icon_seamless", "knmi_seamless", "meteofrance_seamless", "ukmo_seamless"],
+ "forecast_mw": [17408, 17414, 17096, 16988, 17072, 17089, 17085, 17330, 18045, 18600, 18444, 18661, 19460, 19042, 18421, 19297, 18684, 18310, 18638, 18527, 18627, 19183, 19129, 19083],
+ "spread_mw": [2050, 2712, 2675, 2229, 1225, 1120, 1785, 867, 3549, 4007, 4515, 3629, 3483, 2932, 2076, 2044, 1609, 2237, 2353, 2523, 2871, 1571, 2436, 1166],
+ "snapshot_day": "2026-12-25",
+ "generated_at_utc": "2026-12-25T12:39:11+00:00",
+ "unit": "MW",
+ "truth_series": "Elexon B1630 Wind Onshore + Offshore",
+ "method": "per-weather-model generic power curve, NNLS per-site weights, mean of available models"
+}
