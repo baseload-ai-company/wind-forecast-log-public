@@ -2,7 +2,10 @@ name: Daily D+1 weather snapshot
 
 on:
   schedule:
-    - cron: "0 5 * * *"   # 05:00 UTC = 08:00 Europe/Istanbul (buffer for GitHub delay)
+    # First run writes the snapshot, later runs are backups (append-only) and refresh actuals.
+    - cron: "17 3 * * *"   # 06:17 Europe/Istanbul
+    - cron: "17 4 * * *"
+    - cron: "17 5 * * *"
   workflow_dispatch:
 
 permissions:
@@ -30,4 +33,5 @@ jobs:
           git add forecasts/
           git diff --cached --quiet && exit 0
           git commit -m "Forecast snapshot $(date -u +%Y-%m-%dT%H:%MZ)"
+          git pull --rebase
           git push
