@@ -2,10 +2,9 @@ name: Daily D+1 weather snapshot
 
 on:
   schedule:
-    # First run writes the snapshot, later runs are backups (append-only) and refresh actuals.
-    - cron: "17 3 * * *"   # 06:17 Europe/Istanbul
-    - cron: "17 4 * * *"
-    - cron: "17 5 * * *"
+    # GitHub has started these runs 0.5 to 7 hours late, so they are queued hourly from the evening before.
+    # The guard below lets only the first run after 03:00 UTC collect; the lock is at 07:00 UTC.
+    - cron: "17 0-5,19-23 * * *"
   workflow_dispatch:
 
 permissions:
@@ -21,12 +20,24 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+      - id: guard
+        run: |
+          H=$((10#$(date -u +%H))); T=$(date -u +%F); Y=$(date -u -d yesterday +%F); go=true
+          A=forecasts/actuals_b1630/${Y:0:4}/${Y:5:2}/$Y.json
+          if [ "$GITHUB_EVENT_NAME" = schedule ]; then
+            [ $H -lt 3 ] && go=false
+            [ -f "forecasts/${T:0:4}/${T:5:2}/$T.csv" ] && grep -q '"periods": 48' "$A" 2>/dev/null && go=false
+          fi
+          echo "go=$go" >> $GITHUB_OUTPUT; echo "hour $H UTC, go=$go"
       - uses: actions/setup-python@v5
+        if: steps.guard.outputs.go == 'true'
         with:
           python-version: "3.12"
       - name: Collect
+        if: steps.guard.outputs.go == 'true'
         run: python collect.py
       - name: Commit (append-only)
+        if: steps.guard.outputs.go == 'true'
         run: |
           git config user.name "baseload-ai-bot"
           git config user.email "baseload-ai-bot@users.noreply.github.com"
